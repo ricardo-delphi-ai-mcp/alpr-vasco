@@ -469,12 +469,21 @@ class LiveStartRequest(BaseModel):
     value: str = Field("", max_length=1000)
     interval: float = Field(0.2, ge=0.08, le=2.0)
     min_conf: float = Field(0.45, ge=0.2, le=0.95)
+    detect_people: bool = True
+    detect_gender: bool = True
 
 
 @app.post("/api/live/start")
 def start_live(body: LiveStartRequest) -> dict:
     try:
-        return live.start(body.source, body.value, body.interval, body.min_conf)
+        return live.start(
+            body.source,
+            body.value,
+            body.interval,
+            body.min_conf,
+            body.detect_people,
+            body.detect_gender,
+        )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     except RuntimeError as exc:

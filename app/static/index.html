@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VASCO — Ao vivo</title>
-  <link rel="stylesheet" href="/static/styles.css?v=20261204">
+  <link rel="stylesheet" href="/static/styles.css?v=20261206">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23c8f55a'/><text x='50' y='70' font-size='58' font-family='Arial' font-weight='bold' text-anchor='middle' fill='%230b0f14'>V</text></svg>">
 </head>
 <body>
@@ -109,6 +109,13 @@
             <div><span>Na cena agora</span><strong id="lv-active">0</strong></div>
             <div><span>Tempo de sessão</span><strong id="lv-time">00:00</strong></div>
           </div>
+          <div class="live-people" id="live-people-stats">
+            <div><span>Pessoas agora</span><strong id="lv-people">0</strong></div>
+            <div><span>Homens agora</span><strong id="lv-men" class="men">0</strong></div>
+            <div><span>Mulheres agora</span><strong id="lv-women" class="women">0</strong></div>
+            <div><span>Pessoas na sessão</span><strong id="lv-people-total">0</strong></div>
+            <small id="live-people-note">Estimativa por rosto · pode variar com a iluminação</small>
+          </div>
         </article>
 
         <aside class="live-side">
@@ -154,6 +161,11 @@
                 </select>
               </label>
             </div>
+            <div class="check-row">
+              <label class="check"><input type="checkbox" id="live-people" checked><span>Contar pessoas</span></label>
+              <label class="check"><input type="checkbox" id="live-gender" checked><span>Estimar homens/mulheres</span></label>
+            </div>
+            <p class="hint" id="live-people-hint">Gênero é uma estimativa por rosto e pode variar conforme a imagem.</p>
             <button id="live-toggle" class="btn primary wide" type="button">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z" fill="currentColor" stroke="none"/></svg>
               <span id="live-toggle-label">Iniciar transmissão</span>
@@ -468,6 +480,6 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="/static/app.js?v=20261204"></script>
+<script src="/static/app.js?v=20261206"></script>
 </body>
 </html>

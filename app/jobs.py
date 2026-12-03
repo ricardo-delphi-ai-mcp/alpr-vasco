@@ -20,6 +20,9 @@ ANNOTATED = DATA / "media" / "annotated"
 
 TRACK_GAP = 4.0  # segundos sem ver a mesma placa para considerar uma nova passagem
 ACCENT_BGR = (90, 245, 200)
+PERSON_BGR = (242, 213, 89)      # ciano (#59d5f2)
+WOMAN_BGR = (210, 154, 245)      # rosa (#f59ad2)
+PERSON_UNKNOWN_BGR = (150, 150, 150)
 
 QUEUE: "queue.Queue[str]" = queue.Queue()
 _WORKER: threading.Thread | None = None
@@ -509,6 +512,38 @@ def _draw_detection(image: np.ndarray, det: dict) -> None:
     cv2.putText(
         image, label, (x1 + 5, ty),
         cv2.FONT_HERSHEY_SIMPLEX, scale, (15, 22, 10), thickness, cv2.LINE_AA,
+    )
+
+
+def _draw_person(
+    image: np.ndarray,
+    box: tuple[int, int, int, int],
+    label: str,
+    gender: str | None,
+) -> None:
+    x1, y1, x2, y2 = box
+    if gender == "men":
+        color = PERSON_BGR
+    elif gender == "women":
+        color = WOMAN_BGR
+    else:
+        color = PERSON_UNKNOWN_BGR
+    cv2.rectangle(image, (x1, y1), (x2, y2), color, 2)
+    scale = max(0.42, min(0.68, image.shape[1] / 1600))
+    thickness = max(1, int(round(scale * 2)))
+    (tw, th), base = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, scale, thickness)
+    ty = y1 - 7 if y1 - th - 10 > 0 else y1 + th + 8
+    cv2.rectangle(
+        image,
+        (x1, ty - th - 5),
+        (x1 + tw + 9, ty + base + 2),
+        color,
+        -1,
+    )
+    text_color = (18, 24, 12) if gender in ("men", "women") else (12, 14, 16)
+    cv2.putText(
+        image, label, (x1 + 4, ty),
+        cv2.FONT_HERSHEY_SIMPLEX, scale, text_color, thickness, cv2.LINE_AA,
     )
 
 

@@ -14,6 +14,7 @@ import numpy as np
 from . import jobs
 from .db import DATA, execute, one, query, utcnow
 from .engine import engine
+from .people import people_engine
 
 VIDEOS = DATA / "videos"
 UPLOADS = DATA / "uploads"
@@ -24,6 +25,10 @@ LIVE_GAP = 6.0          # segundos sem ver a placa para abrir uma nova passagem
 ACTIVE_WINDOW = 4.0     # segundos que a placa continua listada "na cena"
 MAX_EVENTS = 24
 MAX_WIDTH = 1024        # largura de exibição/inferência
+PEOPLE_INTERVAL = 1.0   # segundos entre detecções de pessoas
+GENDER_INTERVAL = 1.5   # segundos entre estimativas de gênero
+PEOPLE_ACTIVE = 2.5     # segundos que uma pessoa continua "na cena"
+PEOPLE_TRACK_GAP = 8.0  # segundos sem ver a pessoa para encerrar a trajetória
 YOUTUBE_RE = re.compile(r"(youtube\.com|youtu\.be)", re.IGNORECASE)
 VIDEO_EXT = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
 
@@ -142,11 +147,15 @@ class LiveSession:
         value: str,
         interval: float,
         min_conf: float,
+        detect_people: bool = True,
+        detect_gender: bool = True,
     ) -> None:
         self.source_type = source_type
         self.value = value
         self.interval = max(0.08, min(2.0, float(interval)))
         self.min_conf = max(0.2, min(0.95, float(min_conf)))
+        self.detect_people = bool(detect_people)
+        self.detect_gender = bool(detect_gender) and self.detect_people
 
         self.job_id = ""
         self._thread: threading.Thread | None = None
@@ -178,6 +187,13 @@ class LiveSession:
         self._frame_id = 0
         self._jpeg_cache: dict[tuple[int, int, int], bytes] = {}
         self._jpeg_lock = threading.Lock()
+
+        self._people: dict[int, dict] = {}
+        self._next_person = 1
+        self._people_total = 0
+        self._people_error: str | None = None
+        self._last_people = 0.0
+        self._last_gender = 0.0
 
         self._throttle = False
         self._loop = False
@@ -278,6 +294,23 @@ class LiveSession:
                     }
                 )
 
+            people_now = men = women = unknown = 0
+            men_total = women_total = 0
+            for track in self._people.values():
+                label = self._gender_label(track)
+                if label == "men":
+                    men_total += 1
+                elif label == "women":
+                    women_total += 1
+                if elapsed - track["last_seen"] <= PEOPLE_ACTIVE:
+                    people_now += 1
+                    if label == "men":
+                        men += 1
+                    elif label == "women":
+                        women += 1
+                    else:
+                        unknown += 1
+
             return {
                 "running": self.running,
                 "status": self._status,
@@ -286,13 +319,29 @@ class LiveSession:
                 "source_type": self.source_type,
                 "source_label": self._source_label,
                 "job_id": self.job_id,
-                "fps": round(self._fps, 1),
+                "fps": (
+                    round(self._frames / elapsed, 1)
+                    if elapsed > 0 and self._frames
+                    else 0.0
+                ),
                 "frames": self._frames,
                 "detections": self._insert_count,
                 "elapsed": round(elapsed, 1),
                 "resolution": list(self._resolution) if self._resolution else None,
                 "active": active,
                 "events": events,
+                "people": {
+                    "enabled": self.detect_people,
+                    "gender": self.detect_gender,
+                    "now": people_now,
+                    "total": self._people_total,
+                    "men": men,
+                    "women": women,
+                    "unknown": unknown,
+                    "men_total": men_total,
+                    "women_total": women_total,
+                    "error": self._people_error,
+                },
                 "started_at": self._started_at,
             }
 
@@ -599,6 +648,20 @@ class LiveSession:
             self._next_tick = self._start_perf
             self._eff_fps = min(max(fps or 25.0, 5.0), 30.0)
             self._step = max(1, int(round((fps or 25.0) / self._eff_fps)))
+            if self.detect_people:
+                self._set(message="Carregando detector de pessoas...")
+                try:
+                    people_engine.load_detector()
+                except Exception as exc:  # noqa: BLE001
+                    self._people_error = str(exc)[:200]
+                    self.detect_people = False
+                    self.detect_gender = False
+                else:
+                    if self.detect_gender:
+                        self._set(message="Carregando modelos de gênero...")
+                        if not people_engine.load_gender():
+                            self._people_error = people_engine.gender_error
+                            self.detect_gender = False
             self._set(status="live", message="Transmitindo ao vivo", source_label=label)
             jobs.update_job(
                 self.job_id,
@@ -650,6 +713,25 @@ class LiveSession:
                         for det in detections
                     ]
 
+                if self.detect_people and now - self._last_people >= PEOPLE_INTERVAL:
+                    self._last_people = now
+                    try:
+                        people = people_engine.detect(frame)
+                        self._track_people(people, session_t)
+                        self._people_error = None
+                    except Exception as exc:  # noqa: BLE001
+                        self._people_error = str(exc)[:200]
+                        self.detect_people = False
+                        self.detect_gender = False
+
+                if self.detect_gender and now - self._last_gender >= GENDER_INTERVAL:
+                    self._last_gender = now
+                    try:
+                        self._classify_people(frame, session_t)
+                    except Exception as exc:  # noqa: BLE001
+                        self._people_error = str(exc)[:200]
+                        self.detect_gender = False
+
                 annotated = frame.copy()
                 for plate, confidence, box, seen_at in self._boxes:
                     if now - seen_at <= 2.0:
@@ -657,6 +739,21 @@ class LiveSession:
                             annotated,
                             {"plate": plate, "confidence": confidence, "box": box},
                         )
+
+                if self.detect_people:
+                    with self._lock:
+                        people_draw = [
+                            (track["box"], self._gender_label(track), track["last_seen"])
+                            for track in self._people.values()
+                        ]
+                    for box, gender, seen_at in people_draw:
+                        if session_t - seen_at <= PEOPLE_ACTIVE:
+                            label_person = "Pessoa"
+                            if gender == "men":
+                                label_person = "Homem"
+                            elif gender == "women":
+                                label_person = "Mulher"
+                            jobs._draw_person(annotated, box, label_person, gender)
 
                 delta = now - last_frame_at
                 last_frame_at = now
@@ -673,12 +770,19 @@ class LiveSession:
 
                 if now - self._last_job_update >= 1.0:
                     self._last_job_update = now
+                    suffix = (
+                        f" · {self._people_total} pessoa(s)"
+                        if self.detect_people
+                        else ""
+                    )
                     jobs.update_job(
                         self.job_id,
                         status="processing",
                         frames_done=frame_index,
                         detections=self._insert_count,
-                        message=f"Ao vivo — {self._insert_count} placa(s) lida(s)",
+                        message=(
+                            f"Ao vivo — {self._insert_count} placa(s) lida(s){suffix}"
+                        ),
                     )
 
             self._final_elapsed = (
@@ -751,6 +855,89 @@ class LiveSession:
                 best_iou = score
                 best = track
         return best if best_iou >= 0.3 else None
+
+    # -------------------------------------------------------------- pessoas
+
+    @staticmethod
+    def _gender_label(track: dict) -> str | None:
+        votes = track["gender_votes"]
+        total = votes[0] + votes[1]
+        if total <= 0 or track["observations"] <= 0:
+            return None
+        share = votes[0] / total
+        if share >= 0.62:
+            return "men"
+        if share <= 0.38:
+            return "women"
+        return None
+
+    def _track_people(self, detections: list[dict], session_t: float) -> None:
+        with self._lock:
+            for det in detections:
+                box = det["box"]
+                best = None
+                best_iou = 0.0
+                for track in self._people.values():
+                    if session_t - track["last_seen"] > PEOPLE_TRACK_GAP:
+                        continue
+                    score = _iou(box, track["box"])
+                    if score > best_iou:
+                        best_iou = score
+                        best = track
+
+                if best is None or best_iou < 0.3:
+                    track = {
+                        "id": self._next_person,
+                        "box": box,
+                        "confidence": det["confidence"],
+                        "first_seen": session_t,
+                        "last_seen": session_t,
+                        "gender_votes": [0.0, 0.0],
+                        "age_votes": [0.0] * 9,
+                        "observations": 0,
+                    }
+                    self._people[track["id"]] = track
+                    self._next_person += 1
+                    self._people_total += 1
+                else:
+                    best["box"] = box
+                    best["last_seen"] = session_t
+                    best["confidence"] = det["confidence"]
+
+            stale = [
+                person_id
+                for person_id, track in self._people.items()
+                if session_t - track["last_seen"] > PEOPLE_TRACK_GAP
+            ]
+            for person_id in stale:
+                self._people.pop(person_id, None)
+
+    def _classify_people(self, frame: np.ndarray, session_t: float) -> None:
+        if not people_engine.gender_ready and not people_engine.load_gender():
+            self._people_error = people_engine.gender_error
+            self.detect_gender = False
+            return
+
+        with self._lock:
+            active = [
+                track
+                for track in self._people.values()
+                if session_t - track["last_seen"] <= PEOPLE_ACTIVE
+            ]
+            boxes = [track["box"] for track in active]
+        if not boxes:
+            return
+
+        results = people_engine.classify(frame, boxes)
+        with self._lock:
+            for track, result in zip(active, results):
+                if result is None:
+                    continue
+                gender = int(result["gender"])
+                confidence = max(0.2, float(result["gender_confidence"]))
+                track["gender_votes"][gender] += confidence
+                track["age_votes"][int(result["age"])] += 1.0
+                track["observations"] += 1
 
     def _ingest(self, detections: list[dict], frame: np.ndarray, session_t: float) -> None:
         now = time.perf_counter()
@@ -887,6 +1074,8 @@ class LiveManager:
         value: str,
         interval: float = 0.2,
         min_conf: float = 0.45,
+        detect_people: bool = True,
+        detect_gender: bool = True,
     ) -> dict:
         if source_type not in ("webcam", "url", "file"):
             raise ValueError("Fonte inválida. Use webcam, url ou file.")
@@ -899,7 +1088,9 @@ class LiveManager:
         with self._lock:
             if self._session and self._session.running:
                 self._session.stop(wait=True)
-            session = LiveSession(source_type, value, interval, min_conf)
+            session = LiveSession(
+                source_type, value, interval, min_conf, detect_people, detect_gender
+            )
             session.create_job()
             self._session = session
             session.start()
@@ -934,6 +1125,18 @@ class LiveManager:
                 "resolution": None,
                 "active": [],
                 "events": [],
+                "people": {
+                    "enabled": False,
+                    "gender": False,
+                    "now": 0,
+                    "total": 0,
+                    "men": 0,
+                    "women": 0,
+                    "unknown": 0,
+                    "men_total": 0,
+                    "women_total": 0,
+                    "error": None,
+                },
                 "started_at": None,
             }
         return session.status()

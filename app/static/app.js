@@ -493,6 +493,30 @@ function renderLive(data) {
   $("#lv-dets").textContent = fmtNum(data.detections);
   $("#lv-active").textContent = fmtNum(active.length);
   $("#lv-time").textContent = fmtDuration(data.elapsed);
+
+  const people = data.people || {};
+  $("#lv-people").textContent = fmtNum(people.now || 0);
+  $("#lv-men").textContent = fmtNum(people.men || 0);
+  $("#lv-women").textContent = fmtNum(people.women || 0);
+  $("#lv-people-total").textContent = fmtNum(people.total || 0);
+  const peopleNote = $("#live-people-note");
+  if (people.error) {
+    peopleNote.textContent = `Pessoas: ${people.error}`;
+  } else if (!people.enabled) {
+    peopleNote.textContent = "Contagem de pessoas desativada nesta sessão";
+  } else if (!people.gender) {
+    peopleNote.textContent = "Gênero desativado · contagem de pessoas ativa";
+  } else {
+    const bits = [];
+    if (people.men_total || people.women_total) {
+      bits.push(`${fmtNum(people.men_total || 0)} homem(ns)`);
+      bits.push(`${fmtNum(people.women_total || 0)} mulher(es)`);
+    }
+    if (people.unknown) bits.push(`${fmtNum(people.unknown)} sem classificação agora`);
+    peopleNote.textContent = bits.length
+      ? `Sessão: ${bits.join(" · ")} · estimativa por rosto`
+      : "Estimativa por rosto · pode variar com a iluminação";
+  }
   const preset = currentStreamPreset();
   const displayFps = state.liveMode === "snapshot"
     ? (state.snapshotFps || preset.fps)
@@ -542,7 +566,7 @@ function renderLive(data) {
   $$("#live-source-tabs button").forEach((button) => {
     button.disabled = running;
   });
-  ["#live-camera", "#live-url", "#live-file", "#live-interval", "#live-conf", "#live-scan"]
+  ["#live-camera", "#live-url", "#live-file", "#live-interval", "#live-conf", "#live-scan", "#live-people", "#live-gender"]
     .forEach((selector) => {
       const element = $(selector);
       if (element) element.disabled = running;
@@ -611,6 +635,8 @@ async function startLive() {
         value,
         interval: Number($("#live-interval").value),
         min_conf: Number($("#live-conf").value),
+        detect_people: $("#live-people").checked,
+        detect_gender: $("#live-gender").checked,
       }),
     });
     renderLive(data);
@@ -975,6 +1001,15 @@ function bindEvents() {
       if (!state.live || !state.live.running) setLiveSource(button.dataset.src);
     });
   });
+  const peopleToggle = $("#live-people");
+  if (peopleToggle) {
+    const genderToggle = $("#live-gender");
+    const syncPeople = () => {
+      genderToggle.disabled = !peopleToggle.checked;
+    };
+    peopleToggle.addEventListener("change", syncPeople);
+    syncPeople();
+  }
   $("#live-toggle").addEventListener("click", () => {
     if (state.live && state.live.running) stopLive();
     else startLive();

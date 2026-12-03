@@ -323,6 +323,14 @@ body {
 /* -------------------------------------------------------------------- forms */
 .stack { display: flex; flex-direction: column; gap: 14px; }
 .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.check-row { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0 4px; }
+.check {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer;
+}
+.check input { width: 15px; height: 15px; accent-color: var(--lime); cursor: pointer; }
+.check input:disabled { cursor: not-allowed; opacity: 0.5; }
 .field { display: flex; flex-direction: column; gap: 7px; font-size: 10.5px; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
 .field input, .field select, .field textarea {
   width: 100%; padding: 11px 12px;
@@ -520,6 +528,7 @@ body {
 }
 .focus .live-side { display: none; }
 .focus .live-stats { display: none; }
+.focus .live-people { display: none; }
 .focus .live-stage-card { padding: 10px; }
 .focus .live-stage {
   width: min(100%, calc(66vh * 16 / 9));
@@ -610,6 +619,22 @@ body {
 .live-stats span { font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
 .live-stats strong { font-size: 21px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 
+.live-people {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 10px 0; margin-top: 12px; padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.live-people div {
+  display: flex; flex-direction: column; gap: 2px;
+  padding-left: 12px; border-left: 1px solid var(--line-soft);
+}
+.live-people div:first-child { border-left: 0; padding-left: 0; }
+.live-people span { font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.live-people strong { font-size: 21px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.live-people strong.men { color: var(--cyan); }
+.live-people strong.women { color: #f59ad2; }
+.live-people small { grid-column: 1 / -1; color: var(--dim); font-size: 10.5px; }
+
 .live-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 
 .seg {
@@ -669,6 +694,8 @@ body {
   .live-side { flex-direction: column; }
   .live-stats { grid-template-columns: 1fr 1fr; gap: 12px 10px; }
   .live-stats div:nth-child(3) { border-left: 0; padding-left: 0; }
+  .live-people { grid-template-columns: 1fr 1fr; gap: 12px 10px; }
+  .live-people div:nth-child(3) { border-left: 0; padding-left: 0; }
   .live-placeholder strong { font-size: 14px; }
   .live-placeholder small { display: none; }
 }

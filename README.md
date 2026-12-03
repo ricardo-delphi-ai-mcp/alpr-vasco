@@ -12,6 +12,10 @@ nenhuma imagem sai para a nuvem.
 
 - **Ao vivo** — webcam, URL (YouTube/RTSP/HLS) ou arquivo em loop, com caixas desenhadas,
   FPS, placas na cena e cada leitura entrando no histórico no mesmo instante.
+- **Contagem de pessoas** — detector RF-DETR (COCO) conta pessoas na cena e na sessão, com caixas
+  no vídeo; pode ser desligado antes de iniciar.
+- **Estimativa de homens/mulheres** — detecção facial YuNet + FairFace, com votos por trajetória
+  para reduzir oscilações. É uma **estimativa**, não identificação biométrica.
 - **Modo foco** — ao iniciar a transmissão, o dashboard mostra apenas o vídeo e as leituras
   desta sessão; o botão “Modo completo” traz os controles de volta.
 - **Vídeo do YouTube** — cole a URL, o `yt-dlp` baixa e o pipeline analisa quadro a quadro.
@@ -37,7 +41,13 @@ cd C:\Users\Ryakko\alpr
 ```
 
 O script cria o `.venv` com Python 3.12, instala as dependências, abre
-<http://127.0.0.1:8000> e sobe o servidor.
+<http://127.0.0.1:8000> e sobe o servidor. Na primeira execução, os modelos de placa (~11 MB) e de
+pessoas (~200 MB, incluindo o RF-DETR) são baixados para o cache local. Para antecipar os modelos
+de pessoas/gênero:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\download_people_models.py
+```
 
 Manual:
 
@@ -73,9 +83,10 @@ cloudflared tunnel run alpr-vasco
 ## Como usar
 
 1. **Ao vivo**: escolha a fonte (webcam, URL/YouTube ou vídeo do projeto), ajuste o intervalo de
-   análise e a confiança mínima e clique em **Iniciar transmissão**. Ao começar, o modo foco exibe
-   o vídeo com as caixas e a tabela **Leituras desta sessão**; use **Modo completo** para trocar a
-   fonte ou encerrar.
+   análise e a confiança mínima. Marque **Contar pessoas** e/ou **Estimar homens/mulheres** se
+   quiser as estatísticas demográficas e clique em **Iniciar transmissão**. Ao começar, o modo foco
+   exibe o vídeo com as caixas e a tabela **Leituras desta sessão**; use **Modo completo** para
+   trocar a fonte ou encerrar.
 2. **Processar → Vídeo do YouTube**: cole o link, escolha o intervalo entre quadros
    (1 s é um bom equilíbrio) e a duração máxima. Use conteúdo próprio ou com autorização.
 3. **Processar → Enviar arquivo**: arraste uma foto para leitura imediata ou um vídeo para a fila.
@@ -103,6 +114,7 @@ FastAPI  ──►  fila de jobs (thread)  ──►  fast-alpr (YOLOv9 + CCT OC
 - `app/jobs.py` — download do YouTube, amostragem de quadros, deduplicação e gravação das evidências.
 - `app/live.py` — captura contínua (webcam/URL/arquivo), tracking, streaming MJPEG e gravação imediata.
 - `app/engine.py` — wrapper thread-safe do fast-alpr.
+- `app/people.py` — detector de pessoas (RF-DETR) e estimativa de gênero por rosto (YuNet + FairFace).
 - `app/plates.py` — normalização e correção de caracteres ambíguos para os formatos brasileiros.
 - `app/static/` — dashboard (sem frameworks, sem CDN).
 - `data/alpr.db` — SQLite; `data/media/` — recortes, snapshots e imagens anotadas.
@@ -124,8 +136,9 @@ FastAPI  ──►  fila de jobs (thread)  ──►  fast-alpr (YOLOv9 + CCT OC
 | GET/POST/DELETE | `/api/allowlist` | lista de acesso |
 | POST | `/api/live/start` | iniciar transmissão (`webcam`, `url` ou `file`) |
 | POST | `/api/live/stop` | encerrar transmissão |
-| GET | `/api/live/status` | FPS, frames, placas ativas, leituras e estado |
-| GET | `/api/live/stream` | stream MJPEG com as caixas desenhadas |
+| GET | `/api/live/status` | FPS, frames, placas ativas, pessoas (agora/sessão/homens/mulheres) e estado |
+| GET | `/api/live/stream` | stream MJPEG adaptativo (`w`, `q`, `fps`) com as caixas desenhadas |
+| GET | `/api/live/frame` | um JPEG do último quadro (modo Eco/snapshot) |
 | GET | `/api/live/cameras` | webcams disponíveis |
 | GET | `/api/live/videos` | vídeos disponíveis no projeto |
 
@@ -137,6 +150,10 @@ FastAPI  ──►  fila de jobs (thread)  ──►  fast-alpr (YOLOv9 + CCT OC
 | Intervalo de inferência ao vivo | `interval` enviado em `/api/live/start` (padrão `0.2 s`) |
 | Janela de deduplicação ao vivo | `LIVE_GAP` em `app/live.py` (padrão `6 s`) |
 | Tempo “na cena” | `ACTIVE_WINDOW` em `app/live.py` (padrão `4 s`) |
+| Intervalo do detector de pessoas | `PEOPLE_INTERVAL` em `app/live.py` (padrão `1 s`) |
+| Intervalo da estimativa de gênero | `GENDER_INTERVAL` em `app/live.py` (padrão `1,5 s`) |
+| Confiança do detector de pessoas | `PERSON_CONF` em `app/people.py` (padrão `0.35`) |
+| Confiança do rosto | `FACE_CONF` em `app/people.py` (padrão `0.6`) |
 | Largura máxima do vídeo | `MAX_WIDTH` em `app/live.py` (padrão `1024 px`) |
 | Janela de deduplicação do lote | `TRACK_GAP` em `app/jobs.py` (padrão `4 s`) |
 | Tamanho máximo de upload | `MAX_IMAGE` / `MAX_VIDEO` em `app/main.py` |
@@ -158,14 +175,23 @@ FastAPI  ──►  fila de jobs (thread)  ──►  fast-alpr (YOLOv9 + CCT OC
   no Windows; se a câmera não aparecer, use uma URL ou um arquivo.
 - Vídeos do YouTube são baixados antes de começar; para transmissões realmente ao vivo, use a URL
   direta do stream (HLS) quando disponível.
+- **Contagem de pessoas**: usa RF-DETR nano; funciona melhor com pessoas de corpo inteiro e boa
+  iluminação. Multidões muito sobrepostas podem ser subcontadas.
+- **Homens/mulheres**: é uma estimativa a partir do rosto (FairFace). Não funciona com rosto
+  coberto, de costas, muito pequeno ou em ângulo; pessoas sem rosto visível entram como “sem
+  classificação”. Não use para decisões automatizadas, controle de acesso ou perfilamento.
 
 ## Privacidade e LGPD
 
 Placa de veículo é dado pessoal. Este projeto foi feito para rodar **offline**, mas o histórico
 com imagens continua sendo tratamento de dados: defina base legal, prazo de retenção e controle
 de acesso antes de usar em produção. Para um cenário mais restritivo, hasheie a placa e descarte
-os recortes após a conferência. Se publicar o dashboard na internet (seção acima), proteja o
-acesso com Cloudflare Access ou autenticação própria.
+os recortes após a conferência.
+
+A contagem de pessoas e a estimativa de homens/mulheres também envolvem dados pessoais (e gênero é
+dado sensível na LGPD). Use apenas com base legal, informe as pessoas quando aplicável e não tome
+decisões automatizadas com base na estimativa. O dashboard público não tem login; proteja o acesso
+com Cloudflare Access ou autenticação própria.
 
 ## Próximos passos sugeridos
 
@@ -182,3 +208,7 @@ acesso com Cloudflare Access ou autenticação própria.
 O código deste dashboard é de uso livre no seu projeto. O `fast-alpr` e o modelo YOLOv9 são
 distribuídos sob **AGPL-3.0**; revise a licença antes de uso comercial. O download de vídeos do
 YouTube deve respeitar os termos da plataforma e os direitos do conteúdo.
+
+Modelos de pessoas/gênero: **RF-DETR** (Roboflow, Apache-2.0), **YuNet** (OpenCV Zoo, MIT) e
+**FairFace** (Karkkainen & Joo, WACV 2021; pesos CC BY 4.0, via `dchen236/FairFace`). A atribuição
+ao FairFace deve ser mantida ao redistribuir o projeto.
