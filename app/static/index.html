@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VASCO — Ao vivo</title>
+  <link rel="stylesheet" href="/static/styles.css?v=20261204">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23c8f55a'/><text x='50' y='70' font-size='58' font-family='Arial' font-weight='bold' text-anchor='middle' fill='%230b0f14'>V</text></svg>">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 10v4M10 10v4M14 10v4M17 10v4"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <strong>VASCO</strong>
+        <small>visão computacional</small>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <a href="#live" data-view="live" class="active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/><path d="M7.8 7.8a6 6 0 000 8.4M16.2 7.8a6 6 0 010 8.4M4.9 4.9a10 10 0 000 14.2M19.1 4.9a10 10 0 010 14.2"/></svg>
+        <span>Ao vivo</span>
+      </a>
+      <a href="#overview" data-view="overview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>Visão geral</span>
+      </a>
+      <a href="#process" data-view="process">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z" fill="currentColor" stroke="none"/></svg>
+        <span>Processar</span>
+      </a>
+      <a href="#detections" data-view="detections">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span>Detecções</span>
+      </a>
+      <a href="#allowlist" data-view="allowlist">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+        <span>Lista de acesso</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="engine-state">
+        <span class="pulse" id="engine-dot"></span>
+        <div>
+          <strong id="engine-label">Motor ONNX</strong>
+          <small id="engine-sub">carregando…</small>
+        </div>
+      </div>
+      <div class="stack-badge">
+        <span>YOLOv9</span><span>·</span><span>CCT OCR</span><span>·</span><span>ONNX</span>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="page-title">VASCO</h1>
+        <p id="page-sub">O que vc quer mais?</p>
+      </div>
+      <div class="topbar-actions">
+        <button id="focus-toggle" class="btn ghost sm" type="button">Modo completo</button>
+        <label class="quality-pick" id="quality-pick" title="Qualidade do vídeo — menor consome menos dados">
+          <span>Qualidade</span>
+          <select id="stream-quality">
+            <option value="auto">Auto</option>
+            <option value="low">Eco · 3 fps</option>
+            <option value="medium">Média · 10 fps</option>
+            <option value="high">Alta · 15 fps</option>
+          </select>
+        </label>
+        <span class="pill live" id="live-pill"><span class="dot"></span> <span id="live-pill-text">local</span></span>
+        <a href="#process" class="btn primary">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+          Novo processamento
+        </a>
+      </div>
+    </header>
+
+    <!-- ============================== AO VIVO ============================== -->
+    <section id="view-live" class="view active">
+      <div class="live-grid">
+        <article class="card live-stage-card">
+          <div class="live-stage" id="live-stage">
+            <img id="live-img" class="live-img hidden" alt="Transmissão ao vivo">
+            <div id="live-placeholder" class="live-placeholder">
+              <span class="live-ph-icon">
+                <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/><path d="M7.8 7.8a6 6 0 000 8.4M16.2 7.8a6 6 0 010 8.4M4.9 4.9a10 10 0 000 14.2M19.1 4.9a10 10 0 010 14.2"/></svg>
+              </span>
+              <strong id="live-ph-title">Nenhuma transmissão ativa</strong>
+              <span id="live-ph-sub">Escolha uma fonte ao lado e clique em iniciar.</span>
+              <small id="live-ph-note">As placas aparecem aqui e no histórico no mesmo instante.</small>
+            </div>
+            <div class="live-overlay">
+              <span class="pill live" id="live-badge"><span class="dot"></span> <span id="live-badge-text">offline</span></span>
+              <span class="live-fps" id="live-fps">— fps</span>
+            </div>
+          </div>
+          <div class="live-stats">
+            <div><span>Frames analisados</span><strong id="lv-frames">0</strong></div>
+            <div><span>Placas lidas</span><strong id="lv-dets">0</strong></div>
+            <div><span>Na cena agora</span><strong id="lv-active">0</strong></div>
+            <div><span>Tempo de sessão</span><strong id="lv-time">00:00</strong></div>
+          </div>
+        </article>
+
+        <aside class="live-side">
+          <article class="card">
+            <header class="card-head"><div><h2>Fonte da transmissão</h2><p>Webcam, YouTube ou arquivo</p></div></header>
+            <div class="seg" id="live-source-tabs">
+              <button type="button" data-src="webcam" class="active">Webcam</button>
+              <button type="button" data-src="url">URL / YouTube</button>
+              <button type="button" data-src="file">Arquivo</button>
+            </div>
+            <div class="src-panel" data-panel="webcam">
+              <label class="field">Câmera
+                <select id="live-camera"><option value="0">Câmera 0 (padrão)</option></select>
+              </label>
+              <button id="live-scan" class="btn ghost sm" type="button">Procurar câmeras</button>
+            </div>
+            <div class="src-panel hidden" data-panel="url">
+              <label class="field">URL do vídeo ou stream
+                <input id="live-url" placeholder="https://youtube.com/watch?v=… ou rtsp://…">
+              </label>
+              <p class="hint">Aceita YouTube, RTSP, HLS e MP4. Em vídeos do YouTube, a imagem começa após o download rápido.</p>
+            </div>
+            <div class="src-panel hidden" data-panel="file">
+              <label class="field">Vídeo disponível no projeto
+                <select id="live-file"><option value="">Carregando…</option></select>
+              </label>
+              <p class="hint">Reproduz em velocidade real, em loop. Ideal para demonstrar sem câmera.</p>
+            </div>
+            <div class="row-2">
+              <label class="field">Analisar a cada
+                <select id="live-interval">
+                  <option value="0.1">0,1 s</option>
+                  <option value="0.2" selected>0,2 s</option>
+                  <option value="0.35">0,35 s</option>
+                  <option value="0.5">0,5 s</option>
+                </select>
+              </label>
+              <label class="field">Confiança mínima
+                <select id="live-conf">
+                  <option value="0.35">35%</option>
+                  <option value="0.45" selected>45%</option>
+                  <option value="0.6">60%</option>
+                </select>
+              </label>
+            </div>
+            <button id="live-toggle" class="btn primary wide" type="button">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z" fill="currentColor" stroke="none"/></svg>
+              <span id="live-toggle-label">Iniciar transmissão</span>
+            </button>
+            <p class="hint" id="live-hint">O processamento acontece neste PC; nenhum quadro sai da máquina.</p>
+          </article>
+
+          <article class="card">
+            <header class="card-head">
+              <div><h2>Placas na cena</h2><p id="live-scene-sub">Aguardando transmissão</p></div>
+              <span class="pill live hidden" id="live-scene-pill"><span class="dot"></span> agora</span>
+            </header>
+            <ul id="live-active" class="live-active"></ul>
+          </article>
+        </aside>
+      </div>
+
+      <article class="card">
+        <header class="card-head">
+          <div><h2>Leituras desta sessão</h2><p>Cada placa entra no histórico no instante em que é reconhecida</p></div>
+          <a href="#detections" class="link">Ver histórico →</a>
+        </header>
+        <div class="table-wrap">
+          <table class="data-table compact">
+            <thead><tr><th>Placa</th><th>Confiança</th><th>Quando</th><th>Status</th><th></th></tr></thead>
+            <tbody id="live-events"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ============================== VISÃO GERAL ============================== -->
+    <section id="view-overview" class="view">
+      <div class="stat-grid">
+        <article class="card stat">
+          <span class="stat-label">Detecções totais</span>
+          <strong class="stat-value" id="st-total">—</strong>
+          <span class="stat-foot"><b id="st-today">—</b> hoje</span>
+          <span class="stat-glow"></span>
+        </article>
+        <article class="card stat">
+          <span class="stat-label">Placas únicas</span>
+          <strong class="stat-value" id="st-unique">—</strong>
+          <span class="stat-foot">no histórico completo</span>
+        </article>
+        <article class="card stat">
+          <span class="stat-label">Confiança média</span>
+          <strong class="stat-value" id="st-avg">—</strong>
+          <span class="stat-foot" id="st-avg-foot">—</span>
+        </article>
+        <article class="card stat">
+          <span class="stat-label">Processamentos</span>
+          <strong class="stat-value" id="st-jobs">—</strong>
+          <span class="stat-foot"><b id="st-videos">—</b> vídeos concluídos</span>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <header class="card-head">
+            <div><h2>Fluxo de detecções</h2><p>Últimas 12 horas</p></div>
+            <span class="pill live" id="active-badge"><span class="dot"></span> <span id="active-count">0</span> ativo(s)</span>
+          </header>
+          <div id="hourly-chart" class="bars"></div>
+        </article>
+
+        <article class="card">
+          <header class="card-head">
+            <div><h2>Qualidade da leitura</h2><p>Distribuição por confiança</p></div>
+          </header>
+          <div class="donut-wrap">
+            <div id="conf-donut" class="donut">
+              <div class="donut-hole"><strong id="donut-total">0</strong><span>leituras</span></div>
+            </div>
+            <ul id="conf-legend" class="legend"></ul>
+          </div>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <header class="card-head">
+            <div><h2>Últimas detecções</h2><p>Placas lidas recentemente</p></div>
+            <a href="#detections" class="link">Ver todas →</a>
+          </header>
+          <div class="table-wrap">
+            <table class="data-table compact">
+              <thead><tr><th>Placa</th><th>Confiança</th><th>Origem</th><th>Quando</th></tr></thead>
+              <tbody id="recent-body"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card">
+          <header class="card-head">
+            <div><h2>Placas frequentes</h2><p>Mais registradas no histórico</p></div>
+          </header>
+          <ul id="top-plates" class="rank-list"></ul>
+        </article>
+      </div>
+
+      <article class="card">
+        <header class="card-head">
+          <div><h2>Processamentos recentes</h2><p>Vídeos, imagens e links do YouTube</p></div>
+          <a href="#process" class="link">Novo processamento →</a>
+        </header>
+        <div id="jobs-preview" class="jobs-list"></div>
+      </article>
+    </section>
+
+    <!-- ============================== PROCESSAR ============================== -->
+    <section id="view-process" class="view">
+      <div class="grid-2">
+        <article class="card">
+          <header class="card-head">
+            <div><h2>Vídeo do YouTube</h2><p>Cole o link — o download e a análise são automáticos</p></div>
+            <span class="pill accent">yt-dlp</span>
+          </header>
+          <form id="yt-form" class="stack">
+            <label class="field">URL do vídeo
+              <input id="yt-url" type="url" placeholder="https://www.youtube.com/watch?v=..." required>
+            </label>
+            <div class="row-2">
+              <label class="field">Intervalo entre quadros
+                <select id="yt-interval">
+                  <option value="0.5">0,5 s (mais preciso)</option>
+                  <option value="1" selected>1 s (recomendado)</option>
+                  <option value="2">2 s</option>
+                  <option value="3">3 s</option>
+                </select>
+              </label>
+              <label class="field">Duração máxima (s)
+                <input id="yt-max" type="number" value="180" min="10" max="1800" step="10">
+              </label>
+            </div>
+            <button class="btn primary wide" type="submit">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
+              Baixar e processar
+            </button>
+            <p class="hint">Use apenas conteúdo próprio ou com autorização. O vídeo é baixado localmente e nada sai da sua máquina.</p>
+          </form>
+        </article>
+
+        <article class="card">
+          <header class="card-head">
+            <div><h2>Enviar arquivo</h2><p>Imagem para leitura imediata ou vídeo para análise</p></div>
+          </header>
+          <label id="dropzone" class="dropzone">
+            <input id="file-input" type="file" accept="image/*,video/*" hidden>
+            <span class="dz-icon">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4m0 0L7 9m5-5l5 5"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
+            </span>
+            <strong>Arraste aqui ou clique para escolher</strong>
+            <small>JPG, PNG, WEBP · MP4, MOV, MKV · imagem até 25 MB, vídeo até 500 MB</small>
+          </label>
+          <div id="file-picked" class="file-picked hidden">
+            <span id="file-name"></span>
+            <button id="file-clear" class="btn ghost sm" type="button">Remover</button>
+          </div>
+          <div class="row-2" id="file-opts">
+            <label class="field">Intervalo (vídeo)
+              <select id="file-interval">
+                <option value="0.5">0,5 s</option>
+                <option value="1" selected>1 s</option>
+                <option value="2">2 s</option>
+              </select>
+            </label>
+            <label class="field">Duração máxima (s)
+              <input id="file-max" type="number" value="180" min="10" max="1800" step="10">
+            </label>
+          </div>
+          <button id="file-submit" class="btn primary wide" type="button" disabled>Processar arquivo</button>
+        </article>
+      </div>
+
+      <article id="image-result" class="card hidden">
+        <header class="card-head">
+          <div><h2>Resultado da imagem</h2><p id="image-result-title">—</p></div>
+          <button class="btn ghost sm" id="image-result-close" type="button">Fechar</button>
+        </header>
+        <div class="image-result-grid">
+          <img id="image-result-img" alt="Imagem com as placas anotadas">
+          <div id="image-result-plates" class="plate-chips"></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <header class="card-head">
+          <div><h2>Processamentos</h2><p>Acompanhe download, análise e resultados</p></div>
+          <span class="muted small" id="jobs-summary"></span>
+        </header>
+        <div id="process-jobs" class="jobs-list"></div>
+      </article>
+    </section>
+
+    <!-- ============================== DETECÇÕES ============================== -->
+    <section id="view-detections" class="view">
+      <article class="card">
+        <div class="toolbar">
+          <label class="search">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input id="det-search" placeholder="Buscar placa…" autocomplete="off">
+          </label>
+          <select id="det-job"><option value="">Todos os processamentos</option></select>
+          <label class="check"><input id="det-allowed" type="checkbox"> Só autorizadas</label>
+          <button id="det-export" class="btn ghost" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
+            CSV
+          </button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Placa</th><th>Confiança</th><th>Origem</th><th>Quando</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody id="det-body"></tbody>
+          </table>
+        </div>
+
+        <div class="pager">
+          <span id="det-count" class="muted small"></span>
+          <div class="pager-buttons">
+            <button id="det-prev" class="btn ghost sm" type="button">← Anterior</button>
+            <span id="det-page" class="muted small"></span>
+            <button id="det-next" class="btn ghost sm" type="button">Próxima →</button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ============================== LISTA DE ACESSO ============================== -->
+    <section id="view-allowlist" class="view">
+      <div class="grid-2">
+        <article class="card">
+          <header class="card-head">
+            <div><h2>Adicionar placa autorizada</h2><p>Veículos com acesso liberado</p></div>
+            <span class="pill ok">allowlist</span>
+          </header>
+          <form id="allow-form" class="stack">
+            <label class="field">Placa
+              <input id="allow-plate" maxlength="8" placeholder="ABC1D23" autocomplete="off" required>
+            </label>
+            <label class="field">Identificação
+              <input id="allow-label" placeholder="Ex.: Morador, frota, visitante" maxlength="120">
+            </label>
+            <button class="btn primary wide" type="submit">Adicionar à lista</button>
+          </form>
+        </article>
+
+        <article class="card note-card">
+          <header class="card-head"><div><h2>Como funciona</h2><p>Regra simples, sem fricção</p></div></header>
+          <p class="muted">Toda placa cadastrada aqui passa a aparecer como <span class="pill ok">Autorizado</span> no histórico, nos detalhes e no CSV exportado.</p>
+          <p class="muted">A comparação é feita pelo texto normalizado da placa — então <code>ABC1D23</code> e <code>abc-1d23</code> são a mesma entrada.</p>
+          <div class="callout">
+            <strong>Dica</strong>
+            <span>Cadastre as placas da sua frota e use o filtro “Só autorizadas” para revisar acessos.</span>
+          </div>
+        </article>
+      </div>
+
+      <article class="card">
+        <header class="card-head">
+          <div><h2>Placas na lista</h2><p id="allow-count">—</p></div>
+        </header>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Placa</th><th>Identificação</th><th>Adicionada em</th><th></th></tr></thead>
+            <tbody id="allow-body"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+  </main>
+</div>
+
+<!-- ============================== MODAL ============================== -->
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-panel">
+    <button class="modal-close" data-close aria-label="Fechar">×</button>
+    <div class="modal-media">
+      <img id="m-img" alt="Registro da placa">
+    </div>
+    <div class="modal-info">
+      <div class="modal-heading">
+        <span id="m-plate" class="modal-plate">—</span>
+        <span id="m-format" class="pill">—</span>
+      </div>
+      <p id="m-sub" class="muted"></p>
+
+      <dl class="meta">
+        <div><dt>Confiança</dt><dd id="m-conf">—</dd></div>
+        <div><dt>Votos</dt><dd id="m-votes">—</dd></div>
+        <div><dt>No vídeo</dt><dd id="m-time">—</dd></div>
+        <div><dt>Origem</dt><dd id="m-job">—</dd></div>
+      </dl>
+
+      <label class="field">Observação
+        <textarea id="m-note" rows="3" placeholder="Anotar algo sobre este veículo…"></textarea>
+      </label>
+
+      <div class="modal-actions">
+        <button id="m-save" class="btn primary" type="button">Salvar observação</button>
+        <button id="m-allow" class="btn ghost" type="button">Autorizar placa</button>
+        <button id="m-delete" class="btn danger" type="button">Excluir</button>
+      </div>
+      <a id="m-snapshot" class="link" target="_blank" rel="noopener">Abrir imagem em tamanho real ↗</a>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="/static/app.js?v=20261204"></script>
+</body>
+</html>

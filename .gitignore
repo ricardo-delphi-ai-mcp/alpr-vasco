@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+
+# OS
+Thumbs.db
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Dados locais
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+startup.log
+server.out.log
+
+# Build
+dist/
+build/
+*.egg-info/
+
+# Cloudflare
+.cloudflared/*.json
+.cloudflared/*.pem
+cloudflared/
+
+# Cache
+.cache/
