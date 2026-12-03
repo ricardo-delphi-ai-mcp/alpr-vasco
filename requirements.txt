@@ -1,4 +1,5 @@
-fast-alpr[onnx]==0.4.0
+fast-alpr[onnx-gpu]==0.4.0
+onnxruntime-gpu[cuda,cudnn]==1.32.0
 fastapi==0.165.0
 uvicorn[standard]==0.55.0
 python-multipart==0.0.34

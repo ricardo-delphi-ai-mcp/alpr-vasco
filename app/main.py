@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import jobs
+from . import gpu, jobs
 from .db import DATA, execute, init_db, one, query, utcnow
 from .engine import engine
 from .live import live
@@ -599,7 +599,12 @@ def remove_allow(plate: str) -> dict:
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"status": "ok", "engine": engine.ready, "time": utcnow()}
+    return {
+        "status": "ok",
+        "engine": engine.ready,
+        "device": gpu.device_label(),
+        "time": utcnow(),
+    }
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

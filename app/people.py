@@ -12,6 +12,7 @@ automaticamente na primeira execução pelo ``open-image-models``.
 
 from __future__ import annotations
 
+import logging
 import threading
 from pathlib import Path
 
@@ -19,10 +20,14 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
+from . import gpu
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 MODEL_DIR = BASE_DIR / "data" / "models"
 YUNET_PATH = MODEL_DIR / "face_detection_yunet_2023mar.onnx"
 FAIRFACE_PATH = MODEL_DIR / "fairface_7class.onnx"
+
+LOGGER = logging.getLogger(__name__)
 
 PERSON_CONF = 0.35
 FACE_CONF = 0.6
@@ -72,11 +77,24 @@ class PeopleEngine:
             if self._detector is None:
                 from open_image_models import create_detector
 
-                self._detector = create_detector(
-                    "rf-detr-nano-384-coco",
-                    conf_thresh=PERSON_CONF,
-                    providers=["CPUExecutionProvider"],
-                )
+                try:
+                    self._detector = create_detector(
+                        "rf-detr-nano-384-coco",
+                        conf_thresh=PERSON_CONF,
+                        providers=gpu.providers(),
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    if gpu.CUDA not in gpu.providers():
+                        raise
+                    LOGGER.warning(
+                        "Falha ao iniciar o detector de pessoas na GPU (%s); usando CPU.",
+                        exc,
+                    )
+                    self._detector = create_detector(
+                        "rf-detr-nano-384-coco",
+                        conf_thresh=PERSON_CONF,
+                        providers=[gpu.CPU],
+                    )
         return self._detector
 
     def load_gender(self) -> bool:
@@ -95,10 +113,19 @@ class PeopleEngine:
                         str(YUNET_PATH), "", (320, 320), FACE_CONF, 0.3, 5000
                     )
                 if self._gender is None:
-                    self._gender = ort.InferenceSession(
-                        str(FAIRFACE_PATH),
-                        providers=["CPUExecutionProvider"],
-                    )
+                    try:
+                        self._gender = ort.InferenceSession(
+                            str(FAIRFACE_PATH), providers=gpu.providers()
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        if gpu.CUDA not in gpu.providers():
+                            raise
+                        LOGGER.warning(
+                            "Falha ao iniciar o FairFace na GPU (%s); usando CPU.", exc
+                        )
+                        self._gender = ort.InferenceSession(
+                            str(FAIRFACE_PATH), providers=[gpu.CPU]
+                        )
                 self._gender_error = None
             except Exception as exc:  # noqa: BLE001
                 self._gender_error = str(exc)[:200]

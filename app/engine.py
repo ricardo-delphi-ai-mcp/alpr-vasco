@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import logging
 import threading
 
 import numpy as np
 from fast_alpr import ALPR
 
+from . import gpu
 from .plates import format_br
 
 MIN_CONF = 0.45
+
+LOGGER = logging.getLogger(__name__)
 
 
 class AlprEngine:
@@ -26,11 +30,25 @@ class AlprEngine:
             return self._alpr
         with self._lock:
             if self._alpr is None:
-                self._alpr = ALPR(
-                    detector_model="yolo-v9-t-384-license-plate-end2end",
-                    ocr_model="cct-xs-v2-global-model",
-                )
+                try:
+                    self._alpr = self._build(gpu.providers())
+                except Exception as exc:  # noqa: BLE001
+                    if gpu.CUDA not in gpu.providers():
+                        raise
+                    LOGGER.warning(
+                        "Falha ao iniciar o ALPR na GPU (%s); usando CPU.", exc
+                    )
+                    self._alpr = self._build([gpu.CPU])
         return self._alpr
+
+    @staticmethod
+    def _build(eps: list[str]) -> ALPR:
+        return ALPR(
+            detector_model="yolo-v9-t-384-license-plate-end2end",
+            detector_providers=eps,
+            ocr_model="cct-xs-v2-global-model",
+            ocr_providers=eps,
+        )
 
     def warmup(self) -> None:
         try:

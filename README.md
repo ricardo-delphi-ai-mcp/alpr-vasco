@@ -5,8 +5,9 @@ webcam, links do YouTube, RTSP/HLS, arquivos de vídeo e imagens, com histórico
 estatísticas e exportação CSV.
 
 O motor é o [fast-alpr](https://github.com/ankandrew/fast-alpr) (YOLOv9-t para detectar a placa +
-CCT OCR para ler os caracteres), rodando em ONNX Runtime no CPU. Tudo fica na sua máquina:
-nenhuma imagem sai para a nuvem.
+CCT OCR para ler os caracteres), rodando em ONNX Runtime com **GPU NVIDIA (CUDA)** quando
+disponível e fallback automático para CPU. Tudo fica na sua máquina: nenhuma imagem sai para a
+nuvem.
 
 ## Funcionalidades
 
@@ -65,6 +66,32 @@ uv venv .venv --python 3.12
 uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
+
+## GPU (CUDA)
+
+O `requirements.txt` já instala o `onnxruntime-gpu` com as bibliotecas CUDA/cuDNN empacotadas
+pelo pip (~1 GB de download). Requisitos:
+
+- GPU NVIDIA compatível com CUDA 13 (a RTX 3060 funciona).
+- Driver NVIDIA atualizado (o driver 580 ou superior já cobre CUDA 13).
+- Windows x64 e Python 3.12.
+
+Não é preciso instalar o CUDA Toolkit nem o cuDNN separadamente: o `app/gpu.py` registra as DLLs
+que vêm em `site-packages/nvidia` antes de criar as sessões. Se a GPU não estiver disponível, o
+sistema continua no CPU sem mudar nada.
+
+Para conferir o dispositivo em uso:
+
+```powershell
+# no dashboard: deve mostrar "device": "GPU (CUDA)"
+curl http://127.0.0.1:8000/api/health
+
+# benchmark rápido de ALPR, pessoas e gênero
+.\.venv\Scripts\python.exe scripts\bench_gpu.py
+```
+
+Em uma RTX 3060, o benchmark de referência fica em torno de 17 ms por frame no ALPR e 16 ms no
+detector de pessoas, com a GPU em ~60% e menos de 1 GB de VRAM no modo ao vivo.
 
 ## Acesso externo (Cloudflare Tunnel)
 
@@ -184,9 +211,9 @@ FastAPI  ──►  fila de jobs (thread)  ──►  fast-alpr (YOLOv9 + CCT OC
 - O OCR pode confundir `0/O`, `1/I`, `5/S`, `8/B`. O projeto corrige apenas quando a troca gera
   um formato brasileiro válido e com **no máximo uma** substituição.
 - Votos e confiança ajudam a separar leitura boa de leitura duvidosa; use o filtro de qualidade.
-- No modo ao vivo, a inferência roda a cada 0,2 s por padrão. Em CPU, o FPS do vídeo se mantém
-  estável, mas a taxa de leitura depende da cena e da distância das placas. Webcam usa DirectShow
-  no Windows; se a câmera não aparecer, use uma URL ou um arquivo.
+- No modo ao vivo, a inferência roda a cada 0,2 s por padrão. Com GPU, o FPS do vídeo se mantém
+  estável e a leitura acompanha a cena; no CPU, a taxa de leitura depende da cena e da distância
+  das placas. Webcam usa DirectShow no Windows; se a câmera não aparecer, use uma URL ou um arquivo.
 - Vídeos do YouTube são baixados antes de começar; transmissões ao vivo conectam direto. Para
   transmissões realmente ao vivo, use a URL direta do stream (HLS) quando disponível.
 - **Câmeras da orla**: são transmissões públicas de terceiros no YouTube; disponibilidade,
@@ -213,7 +240,7 @@ com Cloudflare Access ou autenticação própria.
 
 - **Múltiplas câmeras** — uma sessão ao vivo por fonte, com grade de monitoramento.
 - **Gravação de clipes** — salvar alguns segundos antes/depois de cada placa lida.
-- **GPU** — instalar `onnxruntime-gpu` + CUDA para acelerar bastante a inferência.
+- **Otimização de GPU** — batching e FP16/TensorRT para muitas câmeras simultâneas.
 - **Autenticação** — login simples e proteção das rotas antes de expor na rede.
 - **Postgres** — trocar o SQLite se houver múltiplas câmeras/usuários.
 - **Fine-tuning** — treinar detector/OCR com RodoSol-ALPR e validar por faixa de confiança.
