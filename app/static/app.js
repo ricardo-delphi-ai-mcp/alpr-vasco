@@ -572,6 +572,11 @@ function renderLive(data) {
       if (element) element.disabled = running;
     });
 
+  const focusPlates = $("#focus-plates");
+  if (focusPlates && !liveOptionsBusy) focusPlates.checked = data.plates_enabled !== false;
+  const focusPeople = $("#focus-people");
+  if (focusPeople && !liveOptionsBusy) focusPeople.checked = Boolean(people.enabled);
+
   $("#live-scene-sub").textContent = running
     ? (data.source_label ? `${truncate(data.source_label, 46)} · ${fmtNum(data.detections)} leitura(s)` : "Procurando placas…")
     : "Aguardando transmissão";
@@ -602,6 +607,26 @@ async function loadLiveStatus() {
     renderLive(data);
   } catch (err) {
     console.error(err);
+  }
+}
+
+let liveOptionsBusy = false;
+
+async function applyLiveOptions(partial) {
+  if (liveOptionsBusy) return;
+  liveOptionsBusy = true;
+  try {
+    const data = await api("/api/live/options", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(partial),
+    });
+    renderLive(data);
+  } catch (err) {
+    toast(err.message || "Falha ao atualizar o reconhecimento", "error");
+    loadLiveStatus();
+  } finally {
+    liveOptionsBusy = false;
   }
 }
 
@@ -977,6 +1002,19 @@ function bindEvents() {
     localStorage.setItem("vasco.focus.v2", state.focusPreferred ? "1" : "0");
     applyFocus();
   });
+
+  const focusPlates = $("#focus-plates");
+  if (focusPlates) {
+    focusPlates.addEventListener("change", () => {
+      applyLiveOptions({ detect_plates: focusPlates.checked });
+    });
+  }
+  const focusPeople = $("#focus-people");
+  if (focusPeople) {
+    focusPeople.addEventListener("change", () => {
+      applyLiveOptions({ detect_people: focusPeople.checked });
+    });
+  }
 
   const quality = $("#stream-quality");
   if (quality) {

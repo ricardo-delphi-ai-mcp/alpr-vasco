@@ -469,8 +469,15 @@ class LiveStartRequest(BaseModel):
     value: str = Field("", max_length=1000)
     interval: float = Field(0.2, ge=0.08, le=2.0)
     min_conf: float = Field(0.45, ge=0.2, le=0.95)
+    detect_plates: bool = True
     detect_people: bool = True
     detect_gender: bool = True
+
+
+class LiveOptionsRequest(BaseModel):
+    detect_plates: bool | None = None
+    detect_people: bool | None = None
+    detect_gender: bool | None = None
 
 
 @app.post("/api/live/start")
@@ -481,6 +488,7 @@ def start_live(body: LiveStartRequest) -> dict:
             body.value,
             body.interval,
             body.min_conf,
+            body.detect_plates,
             body.detect_people,
             body.detect_gender,
         )
@@ -488,6 +496,13 @@ def start_live(body: LiveStartRequest) -> dict:
         raise HTTPException(400, str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(500, str(exc)) from exc
+
+
+@app.post("/api/live/options")
+def live_options(body: LiveOptionsRequest) -> dict:
+    return live.set_options(
+        body.detect_plates, body.detect_people, body.detect_gender
+    )
 
 
 @app.post("/api/live/stop")

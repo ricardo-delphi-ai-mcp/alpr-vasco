@@ -17,7 +17,8 @@ nenhuma imagem sai para a nuvem.
 - **Estimativa de homens/mulheres** — detecção facial YuNet + FairFace, com votos por trajetória
   para reduzir oscilações. É uma **estimativa**, não identificação biométrica.
 - **Modo foco** — ao iniciar a transmissão, o dashboard mostra apenas o vídeo e as leituras
-  desta sessão; o botão “Modo completo” traz os controles de volta.
+  desta sessão, com os checks **Placas** e **Pessoas** para ligar/desligar cada reconhecimento em
+  tempo real; o botão “Modo completo” traz os controles de volta.
 - **Vídeo do YouTube** — cole a URL, o `yt-dlp` baixa e o pipeline analisa quadro a quadro.
 - **Upload de imagem** — leitura imediata com imagem anotada e recorte da placa.
 - **Upload de vídeo** — processamento em background com barra de progresso e cancelamento.
@@ -85,7 +86,8 @@ cloudflared tunnel run alpr-vasco
 1. **Ao vivo**: escolha a fonte (webcam, URL/YouTube ou vídeo do projeto), ajuste o intervalo de
    análise e a confiança mínima. Marque **Contar pessoas** e/ou **Estimar homens/mulheres** se
    quiser as estatísticas demográficas e clique em **Iniciar transmissão**. Ao começar, o modo foco
-   exibe o vídeo com as caixas e a tabela **Leituras desta sessão**; use **Modo completo** para
+   exibe o vídeo com as caixas e a tabela **Leituras desta sessão**, além dos checks **Placas** e
+   **Pessoas** para ligar/desligar cada reconhecimento sem parar o vídeo; use **Modo completo** para
    trocar a fonte ou encerrar.
 2. **Processar → Vídeo do YouTube**: cole o link, escolha o intervalo entre quadros
    (1 s é um bom equilíbrio) e a duração máxima. Use conteúdo próprio ou com autorização.
@@ -136,6 +138,7 @@ FastAPI  ──►  fila de jobs (thread)  ──►  fast-alpr (YOLOv9 + CCT OC
 | GET/POST/DELETE | `/api/allowlist` | lista de acesso |
 | POST | `/api/live/start` | iniciar transmissão (`webcam`, `url` ou `file`) |
 | POST | `/api/live/stop` | encerrar transmissão |
+| POST | `/api/live/options` | ligar/desligar placas, pessoas e gênero durante a transmissão |
 | GET | `/api/live/status` | FPS, frames, placas ativas, pessoas (agora/sessão/homens/mulheres) e estado |
 | GET | `/api/live/stream` | stream MJPEG adaptativo (`w`, `q`, `fps`) com as caixas desenhadas |
 | GET | `/api/live/frame` | um JPEG do último quadro (modo Eco/snapshot) |

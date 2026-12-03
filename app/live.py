@@ -147,6 +147,7 @@ class LiveSession:
         value: str,
         interval: float,
         min_conf: float,
+        detect_plates: bool = True,
         detect_people: bool = True,
         detect_gender: bool = True,
     ) -> None:
@@ -154,8 +155,10 @@ class LiveSession:
         self.value = value
         self.interval = max(0.08, min(2.0, float(interval)))
         self.min_conf = max(0.2, min(0.95, float(min_conf)))
+        self.detect_plates = bool(detect_plates)
         self.detect_people = bool(detect_people)
-        self.detect_gender = bool(detect_gender) and self.detect_people
+        self._gender_pref = bool(detect_gender) and self.detect_people
+        self.detect_gender = self._gender_pref
 
         self.job_id = ""
         self._thread: threading.Thread | None = None
@@ -326,6 +329,7 @@ class LiveSession:
                 ),
                 "frames": self._frames,
                 "detections": self._insert_count,
+                "plates_enabled": self.detect_plates,
                 "elapsed": round(elapsed, 1),
                 "resolution": list(self._resolution) if self._resolution else None,
                 "active": active,
@@ -333,6 +337,7 @@ class LiveSession:
                 "people": {
                     "enabled": self.detect_people,
                     "gender": self.detect_gender,
+                    "gender_pref": self._gender_pref,
                     "now": people_now,
                     "total": self._people_total,
                     "men": men,
@@ -344,6 +349,47 @@ class LiveSession:
                 },
                 "started_at": self._started_at,
             }
+
+    # --------------------------------------------------------------- opções
+
+    def set_options(
+        self,
+        detect_plates: bool | None = None,
+        detect_people: bool | None = None,
+        detect_gender: bool | None = None,
+    ) -> dict:
+        """Liga/desliga reconhecimentos durante a transmissão."""
+        with self._lock:
+            if detect_gender is not None:
+                self._gender_pref = bool(detect_gender) and self.detect_people
+                self.detect_gender = self._gender_pref
+                if self.detect_gender:
+                    self._last_gender = 0.0
+
+            if detect_people is not None:
+                new_people = bool(detect_people)
+                if new_people != self.detect_people:
+                    self.detect_people = new_people
+                    self._last_people = 0.0
+                    self._last_gender = 0.0
+                    if not new_people:
+                        self.detect_gender = False
+                        self._people.clear()
+                        self._people_total = 0
+                        self._next_person = 1
+                        self._people_error = None
+                    else:
+                        self.detect_gender = self._gender_pref
+
+            if detect_plates is not None:
+                new_plates = bool(detect_plates)
+                if new_plates != self.detect_plates:
+                    self.detect_plates = new_plates
+                    self._last_detect = 0.0
+                    if not new_plates:
+                        self._boxes = []
+                        self._tracks.clear()
+        return self.status()
 
     # ------------------------------------------------------------ transmissão
 
@@ -704,7 +750,7 @@ class LiveSession:
                 now = time.perf_counter()
                 session_t = now - self._start_perf
 
-                if now - self._last_detect >= self.interval:
+                if self.detect_plates and now - self._last_detect >= self.interval:
                     self._last_detect = now
                     detections = engine.predict(frame, min_conf=self.min_conf)
                     self._ingest(detections, frame, session_t)
@@ -1074,6 +1120,7 @@ class LiveManager:
         value: str,
         interval: float = 0.2,
         min_conf: float = 0.45,
+        detect_plates: bool = True,
         detect_people: bool = True,
         detect_gender: bool = True,
     ) -> dict:
@@ -1089,7 +1136,13 @@ class LiveManager:
             if self._session and self._session.running:
                 self._session.stop(wait=True)
             session = LiveSession(
-                source_type, value, interval, min_conf, detect_people, detect_gender
+                source_type,
+                value,
+                interval,
+                min_conf,
+                detect_plates,
+                detect_people,
+                detect_gender,
             )
             session.create_job()
             self._session = session
@@ -1102,6 +1155,17 @@ class LiveManager:
         if session is None:
             return self.status()
         return session.stop(wait=True)
+
+    def set_options(
+        self,
+        detect_plates: bool | None = None,
+        detect_people: bool | None = None,
+        detect_gender: bool | None = None,
+    ) -> dict:
+        session = self._session
+        if session is None or not session.running:
+            return self.status()
+        return session.set_options(detect_plates, detect_people, detect_gender)
 
     def is_active(self) -> bool:
         session = self._session
@@ -1121,6 +1185,7 @@ class LiveManager:
                 "fps": 0.0,
                 "frames": 0,
                 "detections": 0,
+                "plates_enabled": False,
                 "elapsed": 0.0,
                 "resolution": None,
                 "active": [],
@@ -1128,6 +1193,7 @@ class LiveManager:
                 "people": {
                     "enabled": False,
                     "gender": False,
+                    "gender_pref": False,
                     "now": 0,
                     "total": 0,
                     "men": 0,
