@@ -20,6 +20,9 @@ nenhuma imagem sai para a nuvem.
   desta sessão, com os checks **Placas** e **Pessoas** para ligar/desligar cada reconhecimento em
   tempo real; o botão “Modo completo” traz os controles de volta.
 - **Vídeo do YouTube** — cole a URL, o `yt-dlp` baixa e o pipeline analisa quadro a quadro.
+  Transmissões ao vivo (como as câmeras da orla do Rio) conectam direto, sem baixar.
+- **Câmeras da orla do Rio** — atalhos para transmissões públicas de Copacabana (Posto 3,
+  Posto 6 e panorama) no painel **URL / YouTube**.
 - **Upload de imagem** — leitura imediata com imagem anotada e recorte da placa.
 - **Upload de vídeo** — processamento em background com barra de progresso e cancelamento.
 - **Dashboard** — totais, placas únicas, confiança média, fluxo por hora, distribuição de qualidade,
@@ -88,7 +91,10 @@ cloudflared tunnel run alpr-vasco
    quiser as estatísticas demográficas e clique em **Iniciar transmissão**. Ao começar, o modo foco
    exibe o vídeo com as caixas e a tabela **Leituras desta sessão**, além dos checks **Placas** e
    **Pessoas** para ligar/desligar cada reconhecimento sem parar o vídeo; use **Modo completo** para
-   trocar a fonte ou encerrar.
+   trocar a fonte ou encerrar. Para voltar a um vídeo anterior, abra **Modo completo → Arquivo**,
+   escolha o vídeo e clique em **Iniciar transmissão** (a sessão atual é encerrada e a nova começa).
+   Em **URL / YouTube**, o seletor **Câmeras da orla do Rio** preenche a URL de uma transmissão
+   pública de Copacabana.
 2. **Processar → Vídeo do YouTube**: cole o link, escolha o intervalo entre quadros
    (1 s é um bom equilíbrio) e a duração máxima. Use conteúdo próprio ou com autorização.
 3. **Processar → Enviar arquivo**: arraste uma foto para leitura imediata ou um vídeo para a fila.
@@ -176,8 +182,10 @@ FastAPI  ──►  fila de jobs (thread)  ──►  fast-alpr (YOLOv9 + CCT OC
 - No modo ao vivo, a inferência roda a cada 0,2 s por padrão. Em CPU, o FPS do vídeo se mantém
   estável, mas a taxa de leitura depende da cena e da distância das placas. Webcam usa DirectShow
   no Windows; se a câmera não aparecer, use uma URL ou um arquivo.
-- Vídeos do YouTube são baixados antes de começar; para transmissões realmente ao vivo, use a URL
-  direta do stream (HLS) quando disponível.
+- Vídeos do YouTube são baixados antes de começar; transmissões ao vivo conectam direto. Para
+  transmissões realmente ao vivo, use a URL direta do stream (HLS) quando disponível.
+- **Câmeras da orla**: são transmissões públicas de terceiros no YouTube; disponibilidade,
+  enquadramento e qualidade dependem do canal. Pessoas distantes ou pequenas podem não ser contadas.
 - **Contagem de pessoas**: usa RF-DETR nano; funciona melhor com pessoas de corpo inteiro e boa
   iluminação. Multidões muito sobrepostas podem ser subcontadas.
 - **Homens/mulheres**: é uma estimativa a partir do rosto (FairFace). Não funciona com rosto

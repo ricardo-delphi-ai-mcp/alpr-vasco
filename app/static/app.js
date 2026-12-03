@@ -566,7 +566,7 @@ function renderLive(data) {
   $$("#live-source-tabs button").forEach((button) => {
     button.disabled = running;
   });
-  ["#live-camera", "#live-url", "#live-file", "#live-interval", "#live-conf", "#live-scan", "#live-people", "#live-gender"]
+  ["#live-camera", "#live-url", "#live-file", "#live-interval", "#live-conf", "#live-scan", "#live-people", "#live-gender", "#live-rio-cam"]
     .forEach((selector) => {
       const element = $(selector);
       if (element) element.disabled = running;
@@ -1039,6 +1039,15 @@ function bindEvents() {
       if (!state.live || !state.live.running) setLiveSource(button.dataset.src);
     });
   });
+  const rioCam = $("#live-rio-cam");
+  if (rioCam) {
+    rioCam.addEventListener("change", () => {
+      if (!rioCam.value) return;
+      setLiveSource("url");
+      $("#live-url").value = rioCam.value;
+      toast("Câmera escolhida. Clique em Iniciar transmissão.");
+    });
+  }
   const peopleToggle = $("#live-people");
   if (peopleToggle) {
     const genderToggle = $("#live-gender");

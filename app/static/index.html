@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VASCO — Ao vivo</title>
-  <link rel="stylesheet" href="/static/styles.css?v=20261207">
+  <link rel="stylesheet" href="/static/styles.css?v=20261208">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23c8f55a'/><text x='50' y='70' font-size='58' font-family='Arial' font-weight='bold' text-anchor='middle' fill='%230b0f14'>V</text></svg>">
 </head>
 <body>
@@ -140,7 +140,15 @@
               <label class="field">URL do vídeo ou stream
                 <input id="live-url" placeholder="https://youtube.com/watch?v=… ou rtsp://…">
               </label>
-              <p class="hint">Aceita YouTube, RTSP, HLS e MP4. Em vídeos do YouTube, a imagem começa após o download rápido.</p>
+              <label class="field cam-presets">Câmeras da orla do Rio
+                <select id="live-rio-cam">
+                  <option value="">Escolher uma câmera...</option>
+                  <option value="https://www.youtube.com/watch?v=mWJXvFSirAc">Copacabana · Posto 3</option>
+                  <option value="https://www.youtube.com/watch?v=A9Ztonz1Lgs">Copacabana · Posto 6</option>
+                  <option value="https://www.youtube.com/watch?v=Bz9Hkrk1NcY">Copacabana · Panorama (Posto 6)</option>
+                </select>
+              </label>
+              <p class="hint">Aceita YouTube, RTSP, HLS e MP4. Transmissões ao vivo do YouTube conectam direto; vídeos gravados são baixados antes de começar. As câmeras da orla são transmissões públicas do YouTube.</p>
             </div>
             <div class="src-panel hidden" data-panel="file">
               <label class="field">Vídeo disponível no projeto
@@ -484,6 +492,6 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="/static/app.js?v=20261207"></script>
+<script src="/static/app.js?v=20261208"></script>
 </body>
 </html>
