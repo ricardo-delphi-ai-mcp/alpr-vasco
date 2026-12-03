@@ -30,6 +30,9 @@ nenhuma imagem sai para a nuvem.
 - **Dashboard** — totais, placas únicas, confiança média, fluxo por hora, distribuição de qualidade,
   placas frequentes e últimas detecções.
 - **Histórico** — busca por placa, filtro por processamento, filtro “só autorizadas”, paginação e CSV.
+- **Máscara da placa** — placas antigas aparecem como `ABC-1234` e Mercosul como `ABC1D23`.
+  O banco e a busca continuam usando o texto normalizado (sem separador), então tanto faz digitar
+  com ou sem hífen.
 - **Lista de acesso** — cadastro de placas autorizadas; o status aparece em todo o histórico.
 - **Detalhe da detecção** — imagem de evidência, confiança, votos, tempo no vídeo, observações,
   autorizar/remover e excluir.

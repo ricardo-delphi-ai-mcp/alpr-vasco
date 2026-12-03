@@ -11,6 +11,7 @@ import numpy as np
 
 from .db import DATA, execute, one, query, utcnow
 from .engine import engine
+from .plates import display_plate
 
 VIDEOS = DATA / "videos"
 UPLOADS = DATA / "uploads"
@@ -497,7 +498,7 @@ def _save_snapshot(job_id: str, frame: np.ndarray, det: dict) -> str:
 def _draw_detection(image: np.ndarray, det: dict) -> None:
     x1, y1, x2, y2 = det["box"]
     cv2.rectangle(image, (x1, y1), (x2, y2), ACCENT_BGR, 2)
-    label = f"{det['plate']}  {det['confidence'] * 100:.0f}%"
+    label = f"{display_plate(det['plate'])}  {det['confidence'] * 100:.0f}%"
     scale = max(0.5, min(1.0, image.shape[1] / 1400))
     thickness = max(1, int(round(scale * 2)))
     (tw, th), base = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, scale, thickness)

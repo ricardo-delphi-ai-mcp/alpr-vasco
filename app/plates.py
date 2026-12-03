@@ -22,6 +22,19 @@ def normalize(text: str) -> str:
     return re.sub(r"[^A-Z0-9]", "", (text or "").upper())
 
 
+def display_plate(text: str) -> str:
+    """Formata a placa para exibição, sem alterar o valor normalizado.
+
+    - Formato antigo (LLLDDDD): ``ABC-1234``
+    - Mercosul (LLLDLDD): ``ABC1D23``
+    - Outros: texto normalizado, sem separador
+    """
+    plate = normalize(text)
+    if re.fullmatch(r"[A-Z]{3}[0-9]{4}", plate):
+        return f"{plate[:3]}-{plate[3:]}"
+    return plate
+
+
 def _matches(text: str, pattern: str) -> bool:
     return all((c in LETTERS) if p == "L" else (c in DIGITS) for c, p in zip(text, pattern))
 

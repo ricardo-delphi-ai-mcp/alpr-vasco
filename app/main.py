@@ -19,7 +19,7 @@ from . import jobs
 from .db import DATA, execute, init_db, one, query, utcnow
 from .engine import engine
 from .live import live
-from .plates import format_br, normalize
+from .plates import display_plate, format_br, normalize
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_IMAGE = 25 * 1024 * 1024
@@ -263,7 +263,7 @@ def export_detections(
     ])
     for row in rows:
         writer.writerow([
-            row["plate"],
+            display_plate(row["plate"]),
             row.get("plate_format") or "",
             f"{float(row['confidence']):.3f}",
             row.get("votes") or 1,

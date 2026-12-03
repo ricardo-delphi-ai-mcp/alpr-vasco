@@ -198,6 +198,11 @@ const numFmt = new Intl.NumberFormat("pt-BR");
 const fmtNum = (n) => numFmt.format(Number(n) || 0);
 const pct = (v) => Math.round((Number(v) || 0) * 100);
 
+function plateText(value) {
+  const raw = String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return /^[A-Z]{3}[0-9]{4}$/.test(raw) ? `${raw.slice(0, 3)}-${raw.slice(3)}` : raw;
+}
+
 function fmtDate(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -321,7 +326,7 @@ function renderStats(data) {
   $("#top-plates").innerHTML = data.top.length
     ? data.top.map((row, i) => `
       <li><span class="rank">${String(i + 1).padStart(2, "0")}</span>
-        <span class="rank-plate">${esc(row.plate)}</span>
+        <span class="rank-plate">${esc(plateText(row.plate))}</span>
         <span class="rank-count"><b>${fmtNum(row.count)}×</b></span></li>
     `).join("")
     : `<li class="empty" style="grid-template-columns:1fr">Nenhuma placa registrada ainda</li>`;
@@ -329,8 +334,8 @@ function renderStats(data) {
   $("#recent-body").innerHTML = data.recent.length
     ? data.recent.map((d) => `
       <tr data-det="${d.id}">
-        <td><div class="plate-cell">${thumb(d.crop_url, d.plate)}
-          <div><span class="plate">${esc(d.plate)}</span>
+        <td><div class="plate-cell">${thumb(d.crop_url, plateText(d.plate))}
+          <div><span class="plate">${esc(plateText(d.plate))}</span>
             <span class="plate-format">${esc(FORMAT[d.plate_format] || "Outro")}</span></div></div></td>
         <td>${confBar(d.confidence)}</td>
         <td><span class="src">${esc(KIND[d.job_kind] || "—")}</span></td>
@@ -447,11 +452,11 @@ function renderLiveActive(items) {
   el.innerHTML = items.map((item) => `
     <li class="live-plate">
       <div class="live-plate-thumb">
-        ${item.crop_url ? `<img src="${esc(item.crop_url)}" alt="${esc(item.plate)}" loading="lazy">` : ""}
+        ${item.crop_url ? `<img src="${esc(item.crop_url)}" alt="${esc(plateText(item.plate))}" loading="lazy">` : ""}
       </div>
       <div class="live-plate-main">
         <div class="live-plate-top">
-          <span class="plate">${esc(item.plate)}</span>
+          <span class="plate">${esc(plateText(item.plate))}</span>
           ${item.allowed ? '<span class="pill ok">ok</span>' : ""}
         </div>
         ${confBar(item.confidence)}
@@ -471,8 +476,8 @@ function renderLiveEvents(items) {
   }
   body.innerHTML = items.map((event) => `
     <tr data-open="${event.id}">
-      <td><div class="plate-cell">${thumb(event.crop_url, event.plate)}
-        <div><span class="plate">${esc(event.plate)}</span>
+      <td><div class="plate-cell">${thumb(event.crop_url, plateText(event.plate))}
+        <div><span class="plate">${esc(plateText(event.plate))}</span>
           <span class="plate-format">${esc(FORMAT[event.plate_format] || "Outro")}</span></div></div></td>
       <td>${confBar(event.confidence)}</td>
       <td class="muted small">${agoText(event.age)}</td>
@@ -814,8 +819,8 @@ function detectionRow(d) {
   const seen = d.job_kind && d.job_kind !== "image" && d.first_seen
     ? `<small>${d.job_kind === "live" ? "sessão" : "vídeo"} ${fmtDuration(d.first_seen)}</small>` : "";
   return `<tr data-det="${d.id}">
-    <td><div class="plate-cell">${thumb(d.crop_url, d.plate)}
-      <div><span class="plate">${esc(d.plate)}</span>
+    <td><div class="plate-cell">${thumb(d.crop_url, plateText(d.plate))}
+      <div><span class="plate">${esc(plateText(d.plate))}</span>
         <span class="plate-format">${esc(FORMAT[d.plate_format] || "Outro")}</span></div></div></td>
     <td>${confBar(d.confidence)}</td>
     <td><span class="src">${esc(KIND[d.job_kind] || "—")}<small>${esc(truncate(d.job_title || "", 30))}</small></span></td>
@@ -862,7 +867,7 @@ async function openDetection(id) {
     const d = await api(`/api/detections/${id}`);
     state.detection = d;
     $("#m-img").src = d.snapshot_url || d.crop_url || "";
-    $("#m-plate").textContent = d.plate;
+    $("#m-plate").textContent = plateText(d.plate);
     $("#m-format").textContent = FORMAT[d.plate_format] || "Outro";
     $("#m-format").className = `pill ${d.plate_format === "mercosul" ? "accent" : "muted"}`;
     const extras = d.allowed
@@ -896,7 +901,7 @@ async function loadAllowlist() {
   $("#allow-body").innerHTML = data.items.length
     ? data.items.map((row) => `
       <tr>
-        <td><span class="plate">${esc(row.plate)}</span></td>
+        <td><span class="plate">${esc(plateText(row.plate))}</span></td>
         <td>${esc(row.label || "—")}</td>
         <td class="muted small">${fmtDate(row.created_at)}</td>
         <td><button class="btn ghost sm" data-allow-del="${esc(row.plate)}">Remover</button></td>
@@ -961,7 +966,7 @@ function showImageResult(job) {
   $("#image-result-title").textContent = `${job.title} · ${job.detections} placa(s) detectada(s)`;
   $("#image-result-plates").innerHTML = job.items.length
     ? job.items.map((d) => `
-      <div class="chip"><strong>${esc(d.plate)}</strong><small>${pct(d.confidence)}%</small></div>
+      <div class="chip"><strong>${esc(plateText(d.plate))}</strong><small>${pct(d.confidence)}%</small></div>
     `).join("")
     : '<p class="muted small">Nenhuma placa legível foi encontrada nesta imagem.</p>';
   $("#image-result").classList.remove("hidden");
