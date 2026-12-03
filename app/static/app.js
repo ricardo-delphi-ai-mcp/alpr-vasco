@@ -49,6 +49,7 @@ const state = {
   mjpegFailures: 0,
   liveSource: "webcam",
   liveOptionsLoaded: false,
+  pendingStreamRestart: false,
   streamQuality: localStorage.getItem("vasco.quality.v2") || "low",
   focusPreferred: localStorage.getItem("vasco.focus.v2") !== "0",
 };
@@ -489,6 +490,11 @@ function renderLive(data) {
   const active = data.active || [];
   const events = data.events || [];
 
+  if (running && data.source_type === "file" && data.source_label) {
+    localStorage.setItem("vasco.lastfile", data.source_label);
+    syncFocusSourceHint();
+  }
+
   $("#lv-frames").textContent = fmtNum(data.frames);
   $("#lv-dets").textContent = fmtNum(data.detections);
   $("#lv-active").textContent = fmtNum(active.length);
@@ -531,6 +537,10 @@ function renderLive(data) {
 
   const img = $("#live-img");
   const shouldStream = (preparing || liveOn) && state.view === "live" && !document.hidden;
+  if (liveOn && state.pendingStreamRestart) {
+    state.pendingStreamRestart = false;
+    restartLiveStream();
+  }
   if (shouldStream && !state.liveStreaming) {
     startLiveStream();
   }
@@ -612,6 +622,60 @@ async function loadLiveStatus() {
 
 let liveOptionsBusy = false;
 
+function defaultLocalVideo() {
+  return localStorage.getItem("vasco.lastfile") || "teste2.mp4";
+}
+
+function syncFocusSourceHint() {
+  const input = $("#focus-url");
+  if (input) input.placeholder = `Cole a URL do vídeo ou stream (vazio = ${defaultLocalVideo()})`;
+}
+
+async function applyFocusSource() {
+  const input = $("#focus-url");
+  const button = $("#focus-apply");
+  const url = (input ? input.value : "").trim();
+  const source = url ? "url" : "file";
+  const value = url || defaultLocalVideo();
+  const people = $("#focus-people") ? $("#focus-people").checked : true;
+  const plates = $("#focus-plates") ? $("#focus-plates").checked : true;
+  const gender = $("#live-gender") ? $("#live-gender").checked : true;
+
+  if (button) button.disabled = true;
+  try {
+    const data = await api("/api/live/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source,
+        value,
+        interval: Number($("#live-interval").value || 0.2),
+        min_conf: Number($("#live-conf").value || 0.45),
+        detect_plates: plates,
+        detect_people: people,
+        detect_gender: gender,
+      }),
+    });
+    state.liveSource = source;
+    state.pendingStreamRestart = true;
+    if (source === "file") {
+      localStorage.setItem("vasco.lastfile", value);
+      if ($("#live-file")) $("#live-file").value = value;
+    } else if ($("#live-url")) {
+      $("#live-url").value = value;
+    }
+    if ($("#live-people")) $("#live-people").checked = people;
+    if ($("#live-gender")) $("#live-gender").checked = gender;
+    syncFocusSourceHint();
+    renderLive(data);
+    toast(source === "url" ? "Transmitindo a URL" : `Transmitindo ${value}`, "ok");
+  } catch (err) {
+    toast(err.message, "error");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 async function applyLiveOptions(partial) {
   if (liveOptionsBusy) return;
   liveOptionsBusy = true;
@@ -665,6 +729,7 @@ async function startLive() {
       }),
     });
     renderLive(data);
+    if (source === "file") localStorage.setItem("vasco.lastfile", value);
     toast("Transmissão iniciada", "ok");
   } catch (err) {
     toast(err.message, "error");
@@ -1014,6 +1079,18 @@ function bindEvents() {
     focusPeople.addEventListener("change", () => {
       applyLiveOptions({ detect_people: focusPeople.checked });
     });
+  }
+  const focusApply = $("#focus-apply");
+  if (focusApply) focusApply.addEventListener("click", applyFocusSource);
+  const focusUrl = $("#focus-url");
+  if (focusUrl) {
+    focusUrl.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        applyFocusSource();
+      }
+    });
+    syncFocusSourceHint();
   }
 
   const quality = $("#stream-quality");

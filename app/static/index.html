@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VASCO — Ao vivo</title>
-  <link rel="stylesheet" href="/static/styles.css?v=20261208">
+  <link rel="stylesheet" href="/static/styles.css?v=20261209">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23c8f55a'/><text x='50' y='70' font-size='58' font-family='Arial' font-weight='bold' text-anchor='middle' fill='%230b0f14'>V</text></svg>">
 </head>
 <body>
@@ -68,6 +68,10 @@
       <div class="focus-toggles" id="focus-toggles">
         <label class="check" title="Ligar/desligar a leitura de placas"><input type="checkbox" id="focus-plates" checked><span>Placas</span></label>
         <label class="check" title="Ligar/desligar a contagem de pessoas"><input type="checkbox" id="focus-people" checked><span>Pessoas</span></label>
+      </div>
+      <div class="focus-source" id="focus-source">
+        <input id="focus-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Cole a URL do vídeo ou stream (vazio = vídeo local)">
+        <button id="focus-apply" class="btn primary sm" type="button">Aplicar</button>
       </div>
       <div class="topbar-actions">
         <button id="focus-toggle" class="btn ghost sm" type="button">Modo completo</button>
@@ -492,6 +496,6 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="/static/app.js?v=20261208"></script>
+<script src="/static/app.js?v=20261209"></script>
 </body>
 </html>

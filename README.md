@@ -18,7 +18,9 @@ nenhuma imagem sai para a nuvem.
   para reduzir oscilações. É uma **estimativa**, não identificação biométrica.
 - **Modo foco** — ao iniciar a transmissão, o dashboard mostra apenas o vídeo e as leituras
   desta sessão, com os checks **Placas** e **Pessoas** para ligar/desligar cada reconhecimento em
-  tempo real; o botão “Modo completo” traz os controles de volta.
+  tempo real. Um campo de URL permite trocar a fonte sem sair do foco: vazio usa o vídeo local
+  pré-configurado; com um link, **Aplicar** muda para a URL. O botão “Modo completo” traz os
+  controles de volta.
 - **Vídeo do YouTube** — cole a URL, o `yt-dlp` baixa e o pipeline analisa quadro a quadro.
   Transmissões ao vivo (como as câmeras da orla do Rio) conectam direto, sem baixar.
 - **Câmeras da orla do Rio** — atalhos para transmissões públicas de Copacabana (Posto 3,
@@ -91,10 +93,10 @@ cloudflared tunnel run alpr-vasco
    quiser as estatísticas demográficas e clique em **Iniciar transmissão**. Ao começar, o modo foco
    exibe o vídeo com as caixas e a tabela **Leituras desta sessão**, além dos checks **Placas** e
    **Pessoas** para ligar/desligar cada reconhecimento sem parar o vídeo; use **Modo completo** para
-   trocar a fonte ou encerrar. Para voltar a um vídeo anterior, abra **Modo completo → Arquivo**,
-   escolha o vídeo e clique em **Iniciar transmissão** (a sessão atual é encerrada e a nova começa).
-   Em **URL / YouTube**, o seletor **Câmeras da orla do Rio** preenche a URL de uma transmissão
-   pública de Copacabana.
+   trocar a fonte ou encerrar. No modo foco, o campo de URL troca a fonte na hora: deixe vazio e
+   clique em **Aplicar** para voltar ao vídeo local (o último usado, ou `teste2.mp4`); cole um link
+   e clique em **Aplicar** para transmitir a URL. Em **URL / YouTube**, o seletor
+   **Câmeras da orla do Rio** preenche a URL de uma transmissão pública de Copacabana.
 2. **Processar → Vídeo do YouTube**: cole o link, escolha o intervalo entre quadros
    (1 s é um bom equilíbrio) e a duração máxima. Use conteúdo próprio ou com autorização.
 3. **Processar → Enviar arquivo**: arraste uma foto para leitura imediata ou um vídeo para a fila.
